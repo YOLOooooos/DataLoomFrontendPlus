@@ -12,7 +12,8 @@ import {
   Space,
   Spin,
   Table,
-  Tag, Timeline,
+  Tag,
+  Timeline,
 } from 'antd';
 import React, { useEffect, useRef, useState } from 'react';
 import './index.css';
@@ -23,7 +24,8 @@ import {
   deleteUserAskSqlHistory,
   getChatById,
   getUserChatHistory,
-  getUserSqlChatRecord, queryUserChatForSql,
+  getUserSqlChatRecord,
+  queryUserChatForSql,
   userChatForSql,
 } from '@/services/DataLoom/aiController';
 import {
@@ -39,7 +41,7 @@ import { listUserDataSource } from '@/services/DataLoom/coreDataSourceController
 // @ts-ignore
 import Show from '@/pages/AiAskData/component/show';
 // @ts-ignore
-import {AiAskDataMessage, CustomPage, HistoryStatusEnum} from '../../../types/AiAskData';
+import { AiAskDataMessage, CustomPage, HistoryStatusEnum } from '../../../types/AiAskData';
 
 /**
  * 我的图表页面
@@ -198,7 +200,7 @@ const AiAskData: React.FC = () => {
       onOk: async () => {
         if (getUserChatHistoryVO.chatId === undefined) return;
         const res = await deleteUserAskSqlHistory({
-          chatId: getUserChatHistoryVO.chatId
+          chatId: getUserChatHistoryVO.chatId,
         });
         if (res.code === 0) {
           message.success('删除成功');
@@ -218,20 +220,20 @@ const AiAskData: React.FC = () => {
         item.loading = true;
       }
     }
-    setChatRecord(arr)
-  }
+    setChatRecord(arr);
+  };
 
   // 设置分页数据
-  const setCurItemData = async (item:API.GetUserSQLChatRecordVO, data:CustomPage) => {
+  const setCurItemData = async (item: API.GetUserSQLChatRecordVO, data: CustomPage) => {
     const arr = [...chatRecord];
     for (let i = 0; i < arr.length; i++) {
       if (arr[i].id === item.id) {
-        item.res = data.records
+        item.res = data.records;
         item.loading = false;
       }
     }
-    setChatRecord(arr)
-  }
+    setChatRecord(arr);
+  };
 
   const scrollDomRef = useRef<HTMLDivElement>(null);
 
@@ -351,34 +353,62 @@ const AiAskData: React.FC = () => {
         };
         // 添加聊天框
         setChatRecord((item) => [...item, addItem]);
-        setTimelineItems((item) => [...item, {
-          color: 'green',
-          children: <><span style={{fontWeight: 'bold'}}>理解问题</span></>
-        }]);
+        setTimelineItems((item) => [
+          ...item,
+          {
+            color: 'green',
+            children: (
+              <>
+                <span style={{ fontWeight: 'bold' }}>理解问题</span>
+              </>
+            ),
+          },
+        ]);
       } else if (res.type === HistoryStatusEnum.ERROR) {
         // 会话异常
         setStatus(HistoryStatusEnum.ERROR);
         setSubmitting(false);
-        setTimelineItems((item) => [...item, {
-          color: 'red',
-          children: <><span style={{fontWeight: 'bold'}}>发生异常</span></>
-        }]);
+        setTimelineItems((item) => [
+          ...item,
+          {
+            color: 'red',
+            children: (
+              <>
+                <span style={{ fontWeight: 'bold' }}>发生异常</span>
+              </>
+            ),
+          },
+        ]);
       } else if (res.type === HistoryStatusEnum.ANALYSIS_COMPLETE) {
         // 分析数据源完毕
         setStatus(HistoryStatusEnum.ANALYSIS_COMPLETE);
         setSystemContent(res.message);
-        setTimelineItems((item) => [...item, {
-          color: 'green',
-          children: <><span style={{fontWeight: 'bold'}}>分析数据源</span></>
-        }]);
+        setTimelineItems((item) => [
+          ...item,
+          {
+            color: 'green',
+            children: (
+              <>
+                <span style={{ fontWeight: 'bold' }}>分析数据源</span>
+              </>
+            ),
+          },
+        ]);
       } else if (res.type === HistoryStatusEnum.ANALYSIS_RELATE_TABLE_COMPLETE) {
         // 分析关联表完毕
         setStatus(HistoryStatusEnum.ANALYSIS_RELATE_TABLE_COMPLETE);
         setSystemContent(res.message);
-        setTimelineItems((item) => [...item, {
-          color: 'green',
-          children: <><span style={{fontWeight: 'bold'}}>分析关联表</span></>
-        }]);
+        setTimelineItems((item) => [
+          ...item,
+          {
+            color: 'green',
+            children: (
+              <>
+                <span style={{ fontWeight: 'bold' }}>分析关联表</span>
+              </>
+            ),
+          },
+        ]);
       } else if (res.type === HistoryStatusEnum.ALL_COMPLETE) {
         // 会话运行中
         const t_columns = res.data.columns?.map((item: any) => {
@@ -389,17 +419,17 @@ const AiAskData: React.FC = () => {
         });
         setColumns(t_columns);
         setResult(res.data.records);
-        setTotal(res.data.total)
+        setTotal(res.data.total);
         setCurSQL(res.data.sql);
-        setStatus(HistoryStatusEnum.ALL_COMPLETE)
-      } else if (res.type === HistoryStatusEnum.END){
-        setSubmitting(false)
-        setColumns([])
-        setCurSQL('')
-        setStatus(HistoryStatusEnum.END)
-        setSystemContent('')
-        setResult([])
-        setTimelineItems([])
+        setStatus(HistoryStatusEnum.ALL_COMPLETE);
+      } else if (res.type === HistoryStatusEnum.END) {
+        setSubmitting(false);
+        setColumns([]);
+        setCurSQL('');
+        setStatus(HistoryStatusEnum.END);
+        setSystemContent('');
+        setResult([]);
+        setTimelineItems([]);
         return;
       }
     };
@@ -407,7 +437,7 @@ const AiAskData: React.FC = () => {
     // 假设ws是已经创建好的WebSocket实例
     const wsPath =
       REACT_APP_ENV === 'dev'
-        ? 'ws://localhost:8081/api/websocket/sql/'
+        ? 'ws://10.2.7.38:8081/api/websocket/sql/'
         : 'ws://101.126.147.234:8081/api/websocket/sql/';
     const ws = new WebSocket(wsPath + currentUser?.id);
 
@@ -619,14 +649,12 @@ const AiAskData: React.FC = () => {
                                     borderRadius: '10px',
                                   }}
                                 >
-                                  {(item.status !== HistoryStatusEnum.ALL_COMPLETE &&
-                                    item.status !== HistoryStatusEnum.END) && (
-                                    <div>
-                                      <Timeline
-                                        items={timelineItems}
-                                      />
-                                    </div>
-                                  )}
+                                  {item.status !== HistoryStatusEnum.ALL_COMPLETE &&
+                                    item.status !== HistoryStatusEnum.END && (
+                                      <div>
+                                        <Timeline items={timelineItems} />
+                                      </div>
+                                    )}
                                   {item.status === HistoryStatusEnum.ERROR && (
                                     <>
                                       <Result status="error" title="查询异常" />
@@ -641,20 +669,23 @@ const AiAskData: React.FC = () => {
                                         }}
                                         columns={item.columns}
                                         dataSource={item.res}
-                                        pagination={{onChange: async (page, size) => {
+                                        pagination={{
+                                          onChange: async (page, size) => {
                                             // TODO: 查询对应分页的数据
-                                            setCurItemLoading(item)
+                                            setCurItemLoading(item);
                                             const params = {
                                               chatHistoryId: item.id,
                                               pageNo: page,
-                                              size: size
-                                            }
-                                            const res = await queryUserChatForSql(params)
+                                              size: size,
+                                            };
+                                            const res = await queryUserChatForSql(params);
                                             if (res.code === 0) {
                                               // @ts-ignore
-                                              setCurItemData(item, res.data)
+                                              setCurItemData(item, res.data);
                                             }
-                                        }, total: item.total}}
+                                          },
+                                          total: item.total,
+                                        }}
                                         loading={item.loading === undefined ? false : item.loading}
                                         size={'small'}
                                       />
