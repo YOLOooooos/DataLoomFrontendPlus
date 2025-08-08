@@ -7,13 +7,13 @@ import { chatWithAssistant } from '@/services/DataLoom/aiController';
 import ReactMarkdown from 'react-markdown';
 import { useParams } from 'react-router';
 import { getAiRoleById } from '@/services/DataLoom/aiRoleController';
-import WebSocketComponent from "@/components/WebSocket";
+import WebSocketComponent from '@/components/WebSocket';
+import { useSimpleWebSocket } from '@/hooks/useWebSocket';
 
 /**
  * 添加图表页面
  * @constructor
  */
-
 
 const ChatWithAssistant: React.FC = () => {
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -21,7 +21,7 @@ const ChatWithAssistant: React.FC = () => {
   const { currentUser } = initialState ?? {};
   const [result, setResult] = useState('');
   const [assistant, setAssistant] = useState<API.AiRole>({});
-  const [loading, setLoading] = useState(false);
+  // const [loading, setLoading] = useState(false);
   const params = useParams();
 
   const loadData = async () => {
@@ -40,37 +40,19 @@ const ChatWithAssistant: React.FC = () => {
     loadData();
   }, [params.id]);
 
-  useEffect(() => {
-    const handleMessage = (event: any) => {
-      // 处理收到的消息
-      console.log('收到消息：', event.data);
-      const res = JSON.parse(event.data);
-      if (res.type === 'end') {
-        //结束会话
-        setSubmitting(false);
-      } else {
-        setResult((result) => result + res.content);
-      }
-    };
-
-    if (currentUser && currentUser?.id !== undefined) {
-      // 假设ws是已经创建好的WebSocket实例
-      const wsPath = REACT_APP_ENV === 'dev' ? 'ws://localhost:8081/api/websocket/ai/' : 'ws://101.126.147.234:8081/api/websocket/ai/';
-      const ws = new WebSocket(wsPath + currentUser?.id);
-
-      ws.onmessage = (event: any) => {
-        handleMessage(event);
-      };
-
-      ws.onopen = (event: any) => {
-        console.log('连接已建立');
-      };
-
-      return () => {
-        ws.close();
-      };
+  // WebSocket消息处理函数
+  const handleWebSocketMessage = (data: any) => {
+    console.log('收到消息：', data);
+    if (data.type === 'end') {
+      // 结束会话
+      setSubmitting(false);
+    } else {
+      setResult((result) => result + data.content);
     }
-  }, []);
+  };
+
+  // 使用统一的WebSocket Hook
+  useSimpleWebSocket('WS_AI', handleWebSocketMessage);
 
   /**
    * 提交

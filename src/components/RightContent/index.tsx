@@ -5,6 +5,7 @@ import { hasReadMessage, listUnReadMessage } from '@/services/DataLoom/userMessa
 import moment from 'moment';
 import { Link } from 'umi';
 import { useModel } from '@@/exports';
+import { useSimpleWebSocket } from '@/hooks/useWebSocket';
 
 /**
  * 显示消息
@@ -17,6 +18,14 @@ export const Message = () => {
   const [setLoading] = useState(false);
   const { initialState } = useModel('@@initialState');
   const { currentUser } = initialState ?? {};
+
+  const handleWebSocketMessage = () => {
+    setShow(true);
+    console.log('收到徽标消息，设置显示状态');
+  };
+
+  // 使用统一的WebSocket Hook
+  useSimpleWebSocket('WS_BUDGE', handleWebSocketMessage);
 
   const readAllMessage = async () => {
     if (unReadMessage.length === 0) {
@@ -65,23 +74,6 @@ export const Message = () => {
 
   useEffect(() => {
     queryUnReadMessage();
-    const wsPath =
-      REACT_APP_ENV === 'dev'
-        ? 'ws://10.2.7.38:8081/api/websocket/budge/'
-        : 'ws://101.126.147.234:8081/api/websocket/budge/';
-    const ws = new WebSocket(wsPath + currentUser?.id);
-
-    ws.onmessage = () => {
-      setShow(true);
-    };
-
-    ws.onopen = () => {
-      console.log('徽标连接已建立');
-    };
-
-    return () => {
-      ws.close();
-    };
   }, []);
 
   return (

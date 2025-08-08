@@ -1,12 +1,12 @@
-import {Button, Card, Col, Form, message, Row, Space} from 'antd';
+import { Button, Card, Col, Form, message, Row, Space } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
-import React, {useEffect, useState} from 'react';
-import {useForm} from "antd/es/form/Form";
-import WebSocketComponent from "@/components/WebSocket";
-import {useModel} from "@@/exports";
-import AiWebSocket from "@/components/WebSocket/AiWebSocket";
-import {getAiTalk} from "@/services/DataLoom/aiController";
-import OmsViewMarkdown from "@/components/OmsViewMarkdown";
+import React, { useState } from 'react';
+import WebSocketComponent from '@/components/WebSocket';
+import { useModel } from '@@/exports';
+import AiWebSocket from '@/components/WebSocket/AiWebSocket';
+import { getAiTalk } from '@/services/DataLoom/aiController';
+import OmsViewMarkdown from '@/components/OmsViewMarkdown';
+import { useSimpleWebSocket } from '@/hooks/useWebSocket';
 
 /**
  * 添加图表页面
@@ -14,49 +14,24 @@ import OmsViewMarkdown from "@/components/OmsViewMarkdown";
  */
 const AiTalk: React.FC = () => {
   const [submitting, setSubmitting] = useState<boolean>(false);
-  const [form] = useForm();
-  const { initialState, setInitialState } = useModel('@@initialState');
+  // const [form] = useForm();
+  const { initialState } = useModel('@@initialState');
   const { currentUser } = initialState ?? {};
-  const [result, setResult] = useState('')
+  const [result, setResult] = useState('');
 
-  const [msg, setMsg] = useState({
-    title: undefined,
-    description: undefined,
-    chartId: undefined,
-    type: undefined
-  })
-
-
-  useEffect(() => {
-    const handleMessage = (event:any) => {
-      // 处理收到的消息
-      console.log('收到消息：', event.data);
-      const res = JSON.parse(event.data)
-      if (res.type === 'end') { //结束会话
-        setSubmitting(false);
-      } else {
-        setResult(result => result + res.content)
-      }
-    };
-
-    // 假设ws是已经创建好的WebSocket实例
-    const wsPath = REACT_APP_ENV === 'dev' ? 'ws://localhost:8081/api/websocket/ai/' : 'ws://101.126.147.234:8081/api/websocket/ai/';
-    const ws = new WebSocket(wsPath  + currentUser?.id);
-
-
-    ws.onmessage = (event: any) => {
-      handleMessage(event);
-    };
-
-    ws.onopen = (event: any) => {
-      console.log('连接已建立')
+  // WebSocket消息处理函数
+  const handleWebSocketMessage = (data: any) => {
+    console.log('收到消息：', data);
+    if (data.type === 'end') {
+      // 结束会话
+      setSubmitting(false);
+    } else {
+      setResult((result) => result + data.content);
     }
+  };
 
-    return () => {
-      ws.close();
-    };
-  }, []);
-
+  // 使用统一的WebSocket Hook
+  useSimpleWebSocket('WS_AI', handleWebSocketMessage);
 
   /**
    * 提交
@@ -64,9 +39,9 @@ const AiTalk: React.FC = () => {
    */
   const onFinish = async (values: any) => {
     // 清空上一次的内容
-    setResult('')
+    setResult('');
     if (values.text === '') {
-      message.info('请先输入内容')
+      message.info('请先输入内容');
       return;
     }
     // 避免重复提交
@@ -76,7 +51,7 @@ const AiTalk: React.FC = () => {
     setSubmitting(true);
     // 对接后端，上传数据
     const params = {
-      ...values
+      ...values,
     };
     try {
       const res = await getAiTalk(params);
@@ -95,8 +70,14 @@ const AiTalk: React.FC = () => {
       <Row gutter={24}>
         <Col span={12}>
           <Card title="AI助手">
-            <Form name="addChart" labelAlign="left" labelCol={{ span: 4 }}
-                  wrapperCol={{ span: 16 }} onFinish={onFinish} initialValues={{}}>
+            <Form
+              name="addChart"
+              labelAlign="left"
+              labelCol={{ span: 4 }}
+              wrapperCol={{ span: 16 }}
+              onFinish={onFinish}
+              initialValues={{}}
+            >
               <Form.Item
                 name="text"
                 label="提问:"
@@ -107,7 +88,12 @@ const AiTalk: React.FC = () => {
 
               <Form.Item wrapperCol={{ span: 16, offset: 4 }}>
                 <Space>
-                  <Button type="primary" htmlType="submit" loading={submitting} disabled={submitting}>
+                  <Button
+                    type="primary"
+                    htmlType="submit"
+                    loading={submitting}
+                    disabled={submitting}
+                  >
                     提交
                   </Button>
                   <Button htmlType="reset">重置</Button>

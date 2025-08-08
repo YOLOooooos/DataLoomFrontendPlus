@@ -1,142 +1,125 @@
-import React, {useState, useEffect, useRef} from "react";
-import {Badge, Button, Popover, Spin} from "antd";
-import {useModel} from "@@/exports";
-import OmsViewMarkdown from "@/components/OmsViewMarkdown";
-import {getChartAnalysis, getChartAnalysisFlux} from "@/services/DataLoom/yibiaopanjiekou";
+import React, { useState, useEffect, useRef } from 'react';
+import { Badge, Button, Popover, Spin } from 'antd';
+import OmsViewMarkdown from '@/components/OmsViewMarkdown';
+import { getChartAnalysis, getChartAnalysisFlux } from '@/services/DataLoom/yibiaopanjiekou';
+import { useSimpleWebSocket } from '@/hooks/useWebSocket';
 
 type Props = {
   chart: {
-    i: string,
-    type: string,
-    component: any,
-    dataOption: any,
-    analysisLastFlag: boolean
-  }
-}
+    i: string;
+    type: string;
+    component: any;
+    dataOption: any;
+    analysisLastFlag: boolean;
+  };
+};
 
 const AnalysisPopover = (props: Props) => {
   const [visible, setVisible] = useState(false);
-  const [showBudge, setShowBudge] = useState(!props.chart.analysisLastFlag)
-  // 假设ws是已经创建好的WebSocket实例
+  const [showBudge, setShowBudge] = useState(!props.chart.analysisLastFlag);
+  const [content, setContent] = useState('');
+  const [loading, setLoading] = useState(false);
 
+  // 将useRef移到组件顶层
+  const scrollDomRef = useRef<HTMLDivElement>(null);
+
+  // WebSocket消息处理函数
+  const handleWebSocketMessage = (data: any) => {
+    if (data.type === 'start') {
+      // 会话开始
+      setLoading(true);
+    } else if (data.type === 'end') {
+      // 结束会话
+      setLoading(false);
+    } else {
+      // 实时渲染
+      setLoading(false);
+      setContent(data.content);
+    }
+  };
+
+  // 使用统一的WebSocket Hook
+  useSimpleWebSocket('WS_CHART', handleWebSocketMessage);
 
   // 分析结果
   const popoverContent = () => {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    const [loading, setLoading] = useState(false);
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    const { initialState } = useModel('@@initialState');
-    const { currentUser } = initialState ?? {};
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    const [content, setContent] = useState('')
     const handleVisibleChange = async () => {
-      setShowBudge(false)
+      setShowBudge(false);
 
       // 如果更新过了，直接获取数据
       if (props.chart.analysisLastFlag) {
-        setLoading(true)
+        setLoading(true);
         if (props.chart.i === undefined) {
           return;
         }
-        const res = await getChartAnalysis({chartId: props.chart.i});
+        const res = await getChartAnalysis({ chartId: props.chart.i });
         if (res.code === 0 && res.data?.analysisRes) {
-          setContent(res.data.analysisRes)
+          setContent(res.data.analysisRes);
         }
-        setLoading(false)
-      } else { // 流式获取数据
-        await getChartAnalysisFlux({chartId: props.chart.i})
+        setLoading(false);
+      } else {
+        // 流式获取数据
+        await getChartAnalysisFlux({ chartId: props.chart.i });
       }
     };
+
     // eslint-disable-next-line react-hooks/rules-of-hooks
     useEffect(() => {
-      handleVisibleChange()
+      handleVisibleChange();
     }, []);
 
-
-    // 建立连接
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    useEffect(() => {
-      const handleMessage = (event:any) => {
-        // 处理收到的消息
-        const res = JSON.parse(event.data)
-        if (res.type === 'start') { //会话开始
-          setLoading(true)
-        } else if (res.type === 'end') { //结束会话
-          setLoading(false)
-        } else { // 实时渲染
-          setLoading(false)
-          setContent(res.content)
-        }
-      };
-
-      // 假设ws是已经创建好的WebSocket实例
-      const wsPath = REACT_APP_ENV === 'dev' ? 'ws://localhost:8081/api/websocket/chart/' : 'ws://101.126.147.234:8081/api/websocket/chart/';
-      const ws = new WebSocket(wsPath  + currentUser?.id);
-
-      ws.onmessage = (event: any) => {
-        handleMessage(event);
-      };
-
-      ws.onopen = () => {
-        console.log('连接已建立')
-      }
-
-      return () => {
-        ws.close();
-      };
-    }, []);
-
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    const scrollDomRef = useRef<HTMLDivElement>(null);
-
-    let timeoutTimer: number | NodeJS.Timeout | null | undefined = null
-    let intervalTimer: number | NodeJS.Timeout | undefined
+    let timeoutTimer: number | NodeJS.Timeout | null | undefined = null;
+    let intervalTimer: number | NodeJS.Timeout | undefined;
     const autoScroll = () => {
       if (timeoutTimer) {
-        window.clearTimeout(timeoutTimer)
+        window.clearTimeout(timeoutTimer);
       }
       // 容器高度
-      const clientH = scrollDomRef.current && scrollDomRef.current.clientHeight || 0
+      const clientH = (scrollDomRef.current && scrollDomRef.current.clientHeight) || 0;
       // 滚动高度
-      const scrollH = scrollDomRef.current && scrollDomRef.current.scrollHeight || 0
+      const scrollH = (scrollDomRef.current && scrollDomRef.current.scrollHeight) || 0;
       if (intervalTimer) {
-        window.clearInterval(intervalTimer)
+        window.clearInterval(intervalTimer);
       }
       // 无滚动
-      if (scrollH === clientH) return
+      if (scrollH === clientH) return;
       //
       if (scrollDomRef.current) {
-        const distance = scrollH - clientH
-        console.log(distance)
-        scrollDomRef.current.scrollTop = scrollH
+        const distance = scrollH - clientH;
+        console.log(distance);
+        scrollDomRef.current.scrollTop = scrollH;
       }
-    }
+    };
 
     // eslint-disable-next-line react-hooks/rules-of-hooks
     useEffect(() => {
-      autoScroll()
-    }, [content])
+      autoScroll();
+    }, [content]);
 
     return (
       <>
         {loading ? (
           <Spin tip="分析中..." />
         ) : (
-          <div style={{
-            marginTop: '5px',
-            padding: '10px',
-            background: '#f4f6f8',
-            borderRadius: '10px',
-            width: '378px',
-            overflowY: "scroll",
-            maxHeight: '400px', // 可选，控制容器高度
-            scrollbarWidth: 'none',
-            msOverflowStyle: 'none'
-          }} ref={scrollDomRef}><OmsViewMarkdown
-            textContent={content ?? ''} darkMode></OmsViewMarkdown></div>)
-        }
+          <div
+            style={{
+              marginTop: '5px',
+              padding: '10px',
+              background: '#f4f6f8',
+              borderRadius: '10px',
+              width: '378px',
+              overflowY: 'scroll',
+              maxHeight: '400px', // 可选，控制容器高度
+              scrollbarWidth: 'none',
+              msOverflowStyle: 'none',
+            }}
+            ref={scrollDomRef}
+          >
+            <OmsViewMarkdown textContent={content ?? ''} darkMode></OmsViewMarkdown>
+          </div>
+        )}
       </>
-    )
+    );
   };
 
   return (
@@ -147,9 +130,13 @@ const AnalysisPopover = (props: Props) => {
       onVisibleChange={(newVisible) => setVisible(newVisible)} // 使用onVisibleChange来控制显示和隐藏
     >
       <Badge dot={showBudge}>
-        <Button size={"small"} style={{marginRight: "4px"}} onClick={(event) => {
-          event.preventDefault()
-        }}>
+        <Button
+          size={'small'}
+          style={{ marginRight: '4px' }}
+          onClick={(event) => {
+            event.preventDefault();
+          }}
+        >
           💡 智能分析
         </Button>
       </Badge>

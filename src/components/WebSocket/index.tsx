@@ -1,69 +1,36 @@
-import React, {useEffect, useState} from 'react';
+import React from 'react';
 import { notification } from 'antd';
-import {history} from "@@/core/history";
-import {useModel} from "@umijs/max";
+import { history } from '@@/core/history';
+import { useSimpleWebSocket } from '@/hooks/useWebSocket';
 
 const WebSocketComponent = (userId: any) => {
-
-
-  const { initialState } = useModel('@@initialState');
-  const { currentUser } = initialState ?? {};
-
-  const [msg, setMsg] = useState({
-    title: undefined,
-    description: undefined,
-    chartId: undefined,
-    type: undefined
-  })
-
-  useEffect(() => {
-    if (msg?.type === 'success') {
+  const handleMessage = (data: any) => {
+    if (data?.type === 'success') {
       notification.open({
-        type: "success",
-        message: msg.title,
-        description: msg.description,
+        type: 'success',
+        message: data.title,
+        description: data.description,
         onClick: () => {
-          console.log(msg.chartId)
-          history.push( '/chart_detail/' + msg.chartId);
-        }
+          console.log(data.chartId);
+          history.push('/chart_detail/' + data.chartId);
+        },
       });
       return;
     }
-    if (msg?.type === 'error') {
+    if (data?.type === 'error') {
       notification.open({
-        type: "error",
-        message: msg.title,
-        description: msg.description
+        type: 'error',
+        message: data.title,
+        description: data.description,
       });
       return;
     }
-  }, [msg])
+  };
 
-  useEffect(() => {
-    const handleMessage = (event:any) => {
-      // 处理收到的消息
-      console.log('收到消息：', event.data);
-      setMsg(JSON.parse(event.data))
-    };
+  // 使用统一的WebSocket Hook
+  useSimpleWebSocket('WS_WEBSOCKET', handleMessage, userId.userId);
 
-    // 假设ws是已经创建好的WebSocket实例
-    const wsPath = REACT_APP_ENV === 'dev' ? 'ws://localhost:8081/api/websocket/' : 'ws://101.126.147.234:8081/api/websocket/';
-    const ws = new WebSocket(wsPath + currentUser?.id);
-
-    ws.onmessage = (event: any) => {
-      handleMessage(event);
-    };
-
-    ws.onopen = (event: any) => {
-      console.log('连接已建立')
-    }
-
-    return () => {
-      ws.close();
-    };
-  }, []);
-
-  return<></>;
+  return <></>;
 };
 
 export default WebSocketComponent;

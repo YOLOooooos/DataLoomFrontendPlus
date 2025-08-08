@@ -4,6 +4,7 @@ import { join } from 'path';
 import defaultSettings from './defaultSettings';
 import proxy from './proxy';
 import routes from './routes';
+import { API_ENDPOINTS } from './api';
 const { REACT_APP_ENV = 'dev' } = process.env;
 export default defineConfig({
   /**
@@ -129,14 +130,14 @@ export default defineConfig({
   openAPI: [
     {
       requestLibPath: "import { request } from '@umijs/max'",
-      // 或者使用在线的版本
-      schemaPath: "http://localhost:8081/api/v3/api-docs",
+      // 使用统一配置的API文档地址
+      schemaPath: API_ENDPOINTS.DATALOOM_DOCS,
       projectName: 'DataLoom',
       mock: false,
     },
     // {
     //   requestLibPath: "import { request } from '@umijs/max'",
-    //   schemaPath: "http://localhost:8082/api/v3/api-docs",
+    //   schemaPath: API_ENDPOINTS.POINTS_DOCS,
     //   projectName: 'points-service',
     //   mock: false,
     // },

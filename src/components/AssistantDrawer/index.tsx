@@ -1,32 +1,23 @@
-import {useState} from "react";
-import {Button, Drawer, Space} from "antd";
+import { Drawer } from 'antd';
+import { API_ENDPOINTS } from '@/config/api';
 
-// @ts-ignore
 interface AssistantDrawerProps {
   openState: boolean; // 添加一个属性来接收传递的值
-  onClose: any
+  onClose: any;
 }
-const AssistantDrawer: React.FC<AssistantDrawerProps> = ({openState, onClose}) => {
-  const [open, setOpen] = useState(openState);
-
+const AssistantDrawer: React.FC<AssistantDrawerProps> = ({ openState, onClose }) => {
   return (
     <>
-      <Drawer
-        placement="right"
-        onClose={onClose}
-        open={open}
-        size={"large"}
-      >
+      <Drawer placement="right" onClose={onClose} open={openState} size={'large'}>
         <iframe
-          src="http://localhost:8080/ui/chat/51ccbe5c7543677a"
+          src={API_ENDPOINTS.CHAT_IFRAME}
           style={{
-            width: "100%",
-            height: "100%"
+            width: '100%',
+            height: '100%',
           }}
           frameBorder="0"
-          allow="microphone">
-        </iframe>
-
+          allow="microphone"
+        ></iframe>
       </Drawer>
     </>
   );

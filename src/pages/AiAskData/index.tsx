@@ -14,11 +14,21 @@ import {
   Table,
   Tag,
   Timeline,
+  Select,
+  Tooltip,
+  Button,
 } from 'antd';
 import React, { useEffect, useRef, useState } from 'react';
 import './index.css';
 import WebSocketComponent from '@/components/WebSocket';
-import { DatabaseOutlined, LoadingOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import {
+  DatabaseOutlined,
+  LoadingOutlined,
+  PlusOutlined,
+  SearchOutlined,
+  RobotOutlined,
+  SettingOutlined,
+} from '@ant-design/icons';
 import {
   addUserAskSqlHistory,
   deleteUserAskSqlHistory,
@@ -28,6 +38,10 @@ import {
   queryUserChatForSql,
   userChatForSql,
 } from '@/services/DataLoom/aiController';
+// 新增AI模型相关API
+import { getUserAvailableModels } from '@/services/DataLoom/aiModelController';
+import { useSimpleWebSocket } from '@/hooks/useWebSocket';
+import { debugWebSocketMessage } from '@/utils/debugWebSocket';
 import {
   ModalForm,
   ProFormSelect,
@@ -36,12 +50,12 @@ import {
   ProSkeleton,
 } from '@ant-design/pro-components';
 // @ts-ignore
-import { useLocation } from 'umi';
+import { useLocation, history } from 'umi';
 import { listUserDataSource } from '@/services/DataLoom/coreDataSourceController';
 // @ts-ignore
 import Show from '@/pages/AiAskData/component/show';
 // @ts-ignore
-import { AiAskDataMessage, CustomPage, HistoryStatusEnum } from '../../../types/AiAskData';
+import { CustomPage, HistoryStatusEnum } from '../../../types/AiAskData';
 
 /**
  * 我的图表页面
@@ -73,6 +87,12 @@ const AiAskData: React.FC = () => {
   const [status, setStatus] = useState<number>(0);
   const [total, setTotal] = useState<number>();
   const [timelineItems, setTimelineItems] = useState<any[]>([]);
+
+  // =============== 新增AI模型相关状态 ===============
+  const [availableModels, setAvailableModels] = useState<API.UserAvailableModelVO[]>([]);
+  const [selectedModel, setSelectedModel] = useState<string>('');
+  const [modelsLoading, setModelsLoading] = useState<boolean>(false);
+
   const addFormIndex = [
     {
       name: 'dataId',
@@ -88,6 +108,27 @@ const AiAskData: React.FC = () => {
   const loadData = async () => {
     setLoading(true);
     setSelectItem([]);
+
+    // =============== 新增：加载用户可用的AI模型 ===============
+    const loadAiModels = async () => {
+      try {
+        setModelsLoading(true);
+        const modelsResponse = await getUserAvailableModels();
+        if (modelsResponse.code === 0 && modelsResponse.data) {
+          // 修改：后端成功返回码是0
+          setAvailableModels(modelsResponse.data);
+          // 默认选择第一个模型
+          if (modelsResponse.data.length > 0 && !selectedModel) {
+            setSelectedModel(modelsResponse.data[0].modelType);
+          }
+        }
+      } catch (error) {
+        console.error('加载AI模型列表失败:', error);
+      } finally {
+        setModelsLoading(false);
+      }
+    };
+
     // 加载用户数据集
     const userDatasourceRes = await listUserDataSource();
     if (userDatasourceRes.code === 0) {
@@ -146,6 +187,10 @@ const AiAskData: React.FC = () => {
       }
     }
     // 获取历史信息
+
+    // =============== 新增：加载AI模型 ===============
+    await loadAiModels();
+
     setLoading(false);
   };
 
@@ -176,10 +221,17 @@ const AiAskData: React.FC = () => {
       return;
     }
 
+    // =============== 新增：AI模型选择验证 ===============
+    if (!selectedModel) {
+      message.error('请先选择AI模型');
+      return;
+    }
+
     setSubmitting(true);
     const question = {
       question: content,
       chatId: curModel?.chatId,
+      modelType: selectedModel, // 新增：传递选择的AI模型类型
     };
     setContent('');
     const addItem = {
@@ -321,6 +373,141 @@ const AiAskData: React.FC = () => {
     }
   }, [status]);
 
+  // WebSocket消息处理函数
+  const handleWebSocketMessage = (data: any) => {
+    // 调试WebSocket消息
+    debugWebSocketMessage(data, '智能问数页面');
+
+    if (!data || typeof data !== 'object') {
+      console.error('WebSocket数据格式错误:', data);
+      return;
+    }
+
+    if (data.type === HistoryStatusEnum.START) {
+      // 会话开始
+      // 增加系统回答框
+      const addItem: any = {
+        chatRole: 1,
+        res: [],
+        columns: [],
+        sql: '',
+        status: HistoryStatusEnum.START,
+        loading: false,
+        content: '',
+      };
+      // 添加聊天框
+      setChatRecord((item) => [...item, addItem]);
+      setTimelineItems((item) => [
+        ...item,
+        {
+          color: 'green',
+          children: (
+            <>
+              <span style={{ fontWeight: 'bold' }}>理解问题</span>
+            </>
+          ),
+        },
+      ]);
+    } else if (data.type === HistoryStatusEnum.ERROR) {
+      // 会话异常
+      setStatus(HistoryStatusEnum.ERROR);
+      setSubmitting(false);
+      setTimelineItems((item) => [
+        ...item,
+        {
+          color: 'red',
+          children: (
+            <>
+              <span style={{ fontWeight: 'bold' }}>发生异常</span>
+            </>
+          ),
+        },
+      ]);
+    } else if (data.type === HistoryStatusEnum.ANALYSIS_COMPLETE) {
+      // 分析数据源完毕
+      setStatus(HistoryStatusEnum.ANALYSIS_COMPLETE);
+      setSystemContent(data.message);
+      setTimelineItems((item) => [
+        ...item,
+        {
+          color: 'green',
+          children: (
+            <>
+              <span style={{ fontWeight: 'bold' }}>分析数据源</span>
+            </>
+          ),
+        },
+      ]);
+    } else if (data.type === HistoryStatusEnum.ANALYSIS_RELATE_TABLE_COMPLETE) {
+      // sql生成完毕
+      setStatus(HistoryStatusEnum.ANALYSIS_RELATE_TABLE_COMPLETE);
+
+      // 解析message字段中的JSON数据来获取SQL
+      try {
+        const messageData = JSON.parse(data.message);
+        setCurSQL(messageData.sql || '');
+      } catch (e) {
+        console.warn('无法解析SQL生成消息:', data.message, e);
+        setCurSQL('');
+      }
+
+      setSystemContent(data.message);
+      setTimelineItems((item) => [
+        ...item,
+        {
+          color: 'green',
+          children: (
+            <>
+              <span style={{ fontWeight: 'bold' }}>生成SQL</span>
+            </>
+          ),
+        },
+      ]);
+    } else if (data.type === HistoryStatusEnum.ALL_COMPLETE) {
+      setSystemContent(data.message);
+      const t_columns: any = [];
+
+      // 检查 data.data.records 是否存在且为数组 (数据嵌套在data字段中)
+      const records = data.data?.records;
+      if (records && Array.isArray(records) && records.length > 0) {
+        records.forEach((item: any, index: any) => {
+          const keys = Object.keys(item);
+          if (index === 0) {
+            keys.forEach((key: string) => {
+              const obj: any = {
+                title: key,
+                dataIndex: key,
+                key: key,
+              };
+              t_columns.push(obj);
+            });
+          }
+        });
+        setResult(records);
+      } else {
+        console.warn('WebSocket数据格式异常: data.data.records 不存在或不是数组', data);
+        setResult([]);
+      }
+
+      setColumns(t_columns);
+      setTotal(data.data?.total || 0);
+      setCurSQL(data.data?.sql || '');
+      setStatus(HistoryStatusEnum.ALL_COMPLETE);
+    } else if (data.type === HistoryStatusEnum.END) {
+      setSubmitting(false);
+      setColumns([]);
+      setCurSQL('');
+      setStatus(HistoryStatusEnum.END);
+      setSystemContent('');
+      setResult([]);
+      setTimelineItems([]);
+      return;
+    }
+  };
+
+  // 使用统一的WebSocket Hook
+  useSimpleWebSocket('WS_SQL', handleWebSocketMessage);
+
   // 渲染websocket消息
   useEffect(() => {
     if (submitting) {
@@ -335,6 +522,8 @@ const AiAskData: React.FC = () => {
   // 建立连接
   useEffect(() => {
     loadData();
+    // WebSocket消息处理函数 - 已集成到WebSocket组件中，暂时注释掉
+    /*
     const handleMessage = (event: any) => {
       // 处理收到的消息
       const res: AiAskDataMessage = JSON.parse(event.data);
@@ -433,29 +622,7 @@ const AiAskData: React.FC = () => {
         return;
       }
     };
-
-    // 假设ws是已经创建好的WebSocket实例
-    const wsPath =
-      REACT_APP_ENV === 'dev'
-        ? 'ws://10.2.7.38:8081/api/websocket/sql/'
-        : 'ws://101.126.147.234:8081/api/websocket/sql/';
-    const ws = new WebSocket(wsPath + currentUser?.id);
-
-    ws.onmessage = (event: any) => {
-      handleMessage(event);
-    };
-
-    ws.onopen = (event: any) => {
-      console.log('sql连接已建立', event);
-    };
-
-    ws.onerror = (e) => {
-      console.log('链接错误', e);
-    };
-
-    return () => {
-      ws.close();
-    };
+    */
   }, []);
 
   const editItems = (item: API.GetUserChatHistoryVO) => [
@@ -657,7 +824,25 @@ const AiAskData: React.FC = () => {
                                     )}
                                   {item.status === HistoryStatusEnum.ERROR && (
                                     <>
-                                      <Result status="error" title="查询异常" />
+                                      <Result
+                                        status="error"
+                                        title="查询异常"
+                                        style={{
+                                          padding: '24px 0',
+                                          fontSize: '14px',
+                                        }}
+                                        icon={
+                                          <div
+                                            style={{
+                                              fontSize: '48px',
+                                              color: '#ff4d4f',
+                                              marginBottom: '16px',
+                                            }}
+                                          >
+                                            ❌
+                                          </div>
+                                        }
+                                      />
                                     </>
                                   )}
                                   {(item.status === HistoryStatusEnum.ALL_COMPLETE ||
@@ -723,38 +908,138 @@ const AiAskData: React.FC = () => {
                       width: '60%',
                       borderRadius: '10px',
                       backgroundColor: 'white',
-                      height: '5vh',
+                      minHeight: '5vh',
                       display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
+                      flexDirection: 'column',
+                      padding: '8px 16px',
                       boxShadow: '2px 4px 10px 4px rgb(242, 242, 243)',
                     }}
                   >
-                    <Input
-                      placeholder="请输入内容"
-                      value={content}
-                      bordered={false}
-                      onChange={(e) => {
-                        setContent(e.target.value);
+                    {/* AI模型选择器 */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        marginBottom: '8px',
+                        fontSize: '12px',
+                        color: '#666',
                       }}
-                      onPressEnter={() => {
-                        sendQuestion();
-                      }}
-                      suffix={
-                        <>
-                          {!submitting && (
-                            <a
-                              onClick={() => {
-                                sendQuestion();
+                    >
+                      <RobotOutlined style={{ marginRight: '4px' }} />
+                      <span style={{ marginRight: '8px' }}>AI模型:</span>
+                      <Select
+                        value={selectedModel}
+                        onChange={setSelectedModel}
+                        style={{
+                          minWidth: 160,
+                          maxWidth: 300,
+                          fontSize: '12px',
+                        }}
+                        size="small"
+                        loading={modelsLoading}
+                        placeholder="选择AI模型"
+                        dropdownStyle={{
+                          maxWidth: 350,
+                          zIndex: 9999,
+                        }}
+                        optionLabelProp="label"
+                        notFoundContent={
+                          availableModels.length === 0 ? (
+                            <div style={{ textAlign: 'center', padding: '8px' }}>
+                              <div>暂无可用模型</div>
+                              <Button
+                                type="link"
+                                size="small"
+                                onClick={() => history.push('/ai_model_config')}
+                              >
+                                前往配置
+                              </Button>
+                            </div>
+                          ) : null
+                        }
+                      >
+                        {availableModels.map((model) => (
+                          <Select.Option
+                            key={model.modelType}
+                            value={model.modelType}
+                            label={`${model.modelName} (${model.provider})`}
+                          >
+                            <div
+                              style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                overflow: 'hidden',
                               }}
                             >
-                              <img src={'/send.png'} style={{ width: '24px' }} />
-                            </a>
-                          )}
-                          {submitting && <Spin indicator={antIcon} />}
-                        </>
-                      }
-                    />
+                              <div
+                                style={{
+                                  fontWeight: 500,
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  maxWidth: '280px',
+                                }}
+                              >
+                                {model.modelName}
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: '11px',
+                                  color: '#999',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  maxWidth: '280px',
+                                }}
+                              >
+                                {model.provider}
+                              </div>
+                            </div>
+                          </Select.Option>
+                        ))}
+                      </Select>
+                      {availableModels.length === 0 && !modelsLoading && (
+                        <Tooltip title="请先配置AI模型">
+                          <Button
+                            type="link"
+                            size="small"
+                            icon={<SettingOutlined />}
+                            onClick={() => history.push('/ai_model_config')}
+                          >
+                            配置模型
+                          </Button>
+                        </Tooltip>
+                      )}
+                    </div>
+
+                    {/* 输入框 */}
+                    <div style={{ display: 'flex', alignItems: 'center' }}>
+                      <Input
+                        placeholder="请输入内容"
+                        value={content}
+                        bordered={false}
+                        onChange={(e) => {
+                          setContent(e.target.value);
+                        }}
+                        onPressEnter={() => {
+                          sendQuestion();
+                        }}
+                        suffix={
+                          <>
+                            {!submitting && (
+                              <a
+                                onClick={() => {
+                                  sendQuestion();
+                                }}
+                              >
+                                <img src={'/send.png'} style={{ width: '24px' }} />
+                              </a>
+                            )}
+                            {submitting && <Spin indicator={antIcon} />}
+                          </>
+                        }
+                      />
+                    </div>
                   </div>
                 </Card>
               </Col>

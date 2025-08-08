@@ -787,7 +787,7 @@ declare namespace API {
     chatId?: number;
     modelId?: number;
     status?: number;
-    loading?: boolean
+    loading?: boolean;
   };
 
   type getUserVOByIdParams = {
@@ -1134,5 +1134,84 @@ declare namespace API {
   type XArrayData = {
     title?: string;
     values?: string[];
+  };
+
+  // =============== AI模型相关类型定义 ===============
+
+  type AiModelMeta = {
+    id?: number;
+    modelType: string;
+    modelName: string;
+    provider: string;
+    description?: string;
+    defaultBaseUrl?: string;
+    configFields?: string;
+    isActive?: boolean;
+    sortOrder?: number;
+  };
+
+  type SaveAiModelConfigRequest = {
+    modelType: string;
+    modelName?: string;
+    apiKey: string;
+    baseUrl?: string;
+    extraParams?: string;
+    isEnabled?: boolean;
+  };
+
+  type TestModelConnectionRequest = {
+    modelType: string;
+    apiKey: string;
+    baseUrl?: string;
+    extraParams?: string;
+  };
+
+  type UserAiModelConfigVO = {
+    id?: number;
+    modelType?: string;
+    modelName?: string;
+    provider?: string;
+    description?: string;
+    isEnabled?: boolean;
+    apiKeyMasked?: string;
+    createdTime?: string;
+    updatedTime?: string;
+  };
+
+  type UserAvailableModelVO = {
+    modelType: string;
+    modelName: string;
+    provider?: string;
+    description?: string;
+  };
+
+  type BaseResponseListAiModelMeta = {
+    code?: number;
+    data?: AiModelMeta[];
+    message?: string;
+  };
+
+  type BaseResponseListUserAiModelConfigVO = {
+    code?: number;
+    data?: UserAiModelConfigVO[];
+    message?: string;
+  };
+
+  type BaseResponseListUserAvailableModelVO = {
+    code?: number;
+    data?: UserAvailableModelVO[];
+    message?: string;
+  };
+
+  type BaseResponseBoolean = {
+    code?: number;
+    data?: boolean;
+    message?: string;
+  };
+
+  type BaseResponseString = {
+    code?: number;
+    data?: string;
+    message?: string;
   };
 }

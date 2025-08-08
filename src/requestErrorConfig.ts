@@ -1,6 +1,7 @@
 ﻿import type { RequestOptions } from '@@/plugin-request/request';
 import type { RequestConfig } from '@umijs/max';
 import { message, notification } from 'antd';
+import { API_ENDPOINTS } from '../config/api';
 
 // 错误处理方案： 错误类型
 enum ErrorShowType {
@@ -26,8 +27,8 @@ interface ResponseStructure {
  */
 export const errorConfig: RequestConfig = {
   // 错误处理： umi@3 的错误处理方案。
-  // baseURL: 'http://hgoat.cn:80/',
-  baseURL: REACT_APP_ENV === 'dev' ? 'http://10.2.7.38:8081/api' : 'http://101.126.147.234/api',
+  // 使用统一配置的API地址
+  baseURL: API_ENDPOINTS.DATALOOM_API,
   errorConfig: {
     // 错误抛出
     errorThrower: (res) => {

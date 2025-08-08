@@ -1,69 +1,34 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { notification } from 'antd';
 import { history } from '@@/core/history';
-import { useModel } from '@umijs/max';
+import { useSimpleWebSocket } from '@/hooks/useWebSocket';
 
 const AiWebSocket = (userId: any) => {
-  const { initialState } = useModel('@@initialState');
-  const { currentUser } = initialState ?? {};
-
-  const [msg, setMsg] = useState({
-    title: undefined,
-    description: undefined,
-    chartId: undefined,
-    type: undefined,
-  });
-
-  useEffect(() => {
-    if (msg?.type === 'success') {
+  const handleMessage = (data: any) => {
+    if (data?.type === 'success') {
       notification.open({
         type: 'success',
-        message: msg.title,
-        description: msg.description,
+        message: data.title,
+        description: data.description,
         onClick: () => {
-          console.log(msg.chartId);
-          history.push('/chart_detail/' + msg.chartId);
+          console.log(data.chartId);
+          history.push('/chart_detail/' + data.chartId);
         },
       });
       return;
     }
-    if (msg?.type === 'error') {
+    if (data?.type === 'error') {
       notification.open({
         type: 'error',
-        message: msg.title,
-        description: msg.description,
+        message: data.title,
+        description: data.description,
       });
       return;
     }
-  }, [msg]);
+  };
 
-  useEffect(() => {
-    const handleMessage = (event: any) => {
-      // 处理收到的消息
-      console.log('收到消息：', event.data);
-      setMsg(JSON.parse(event.data));
-    };
-
-    // 假设ws是已经创建好的WebSocket实例
-    console.log(userId.userId);
-    const wsPath =
-      REACT_APP_ENV === 'dev'
-        ? 'ws://10.2.7.38:8081/api/websocket/ai/'
-        : 'ws://101.126.147.234:8081/api/websocket/ai/';
-    const ws = new WebSocket(wsPath + currentUser?.id);
-
-    ws.onmessage = (event: any) => {
-      handleMessage(event);
-    };
-
-    ws.onopen = () => {
-      console.log('连接已建立');
-    };
-
-    return () => {
-      ws.close();
-    };
-  }, []);
+  // 使用统一的WebSocket Hook
+  useSimpleWebSocket('WS_AI', handleMessage, userId.userId);
 
   return <></>;
 };
